@@ -1,0 +1,256 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'lsyazid768@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidQaChoices(choices) {
+      return choices is list
+        && choices.size() <= 10
+        && (choices.size() == 0 || (choices[0] is string && choices[0].size() <= 500));
+    }
+
+    function isValidQaEntry(data) {
+      return data.keys().hasAll([
+          'question',
+          'answer',
+          'choices',
+          'matchMode',
+          'isActive',
+          'sourceUrl',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'question',
+          'answer',
+          'choices',
+          'matchMode',
+          'isActive',
+          'sourceUrl',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.question is string
+        && data.question.size() >= 1
+        && data.question.size() <= 2000
+        && data.answer is string
+        && data.answer.size() >= 1
+        && data.answer.size() <= 2000
+        && isValidQaChoices(data.choices)
+        && data.matchMode is string
+        && data.matchMode in ['smart', 'exact']
+        && data.isActive is bool
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 500
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBundleItem(item) {
+      return item is map
+        && item.keys().hasAll(['q', 'a', 'm'])
+        && item.keys().hasOnly(['q', 'a', 'm', 'act'])
+        && item.q is string
+        && item.q.size() >= 1
+        && item.q.size() <= 2000
+        && item.a is string
+        && item.a.size() >= 1
+        && item.a.size() <= 2000
+        && item.m is string
+        && item.m in ['smart', 'exact']
+        && (!('act' in item) || item.act is bool);
+    }
+
+    function isValidQaBundle(data) {
+      return data.keys().hasAll([
+          'title',
+          'items',
+          'itemCount',
+          'isActive',
+          'sourceUrl',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'items',
+          'itemCount',
+          'isActive',
+          'sourceUrl',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 500
+        && isValidBundleItem(data.items[0])
+        && data.itemCount is int
+        && data.itemCount >= 1
+        && data.itemCount <= 500
+        && data.itemCount == data.items.size()
+        && data.isActive is bool
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 500
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.role is string
+        && data.role == 'admin'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    match /qa_bank/{qaId} {
+      allow get: if isValidId(qaId)
+        && (
+          existing().isActive == true ||
+          (isSignedIn() && (existing().createdBy == request.auth.uid || isAdmin()))
+        );
+
+      allow list: if existing().isActive == true
+        || (isSignedIn() && (existing().createdBy == request.auth.uid || isBootstrapAdmin()));
+
+      allow create: if isVerifiedUser()
+        && isValidId(qaId)
+        && isValidQaEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(qaId)
+        && isValidQaEntry(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'question',
+          'answer',
+          'choices',
+          'matchMode',
+          'isActive',
+          'sourceUrl',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(qaId)
+        && isAdmin();
+    }
+
+    match /qa_bundles/{bundleId} {
+      allow get: if isValidId(bundleId)
+        && (
+          existing().isActive == true ||
+          (isSignedIn() && (existing().createdBy == request.auth.uid || isAdmin()))
+        );
+
+      allow list: if existing().isActive == true
+        || (isSignedIn() && (existing().createdBy == request.auth.uid || isBootstrapAdmin()));
+
+      allow create: if isVerifiedUser()
+        && isValidId(bundleId)
+        && isValidQaBundle(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(bundleId)
+        && isValidQaBundle(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'items',
+          'itemCount',
+          'isActive',
+          'sourceUrl',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(bundleId)
+        && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (request.auth.uid == userId || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidAdminDoc(incoming())
+        && incoming().uid == userId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isBootstrapAdmin();
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isBootstrapAdmin();
+    }
+
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}

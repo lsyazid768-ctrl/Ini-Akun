@@ -1,0 +1,6 @@
+{
+  "name": "AlfaLearning",
+  "description": "Aplikasi web untuk mengakses https://alfalearning.sat.co.id/ secara langsung dengan fitur salin-tempel teks soal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "QaEntry": {
+      "title": "QaEntry",
+      "description": "A single question-and-answer entry uploaded by an admin for automatic answering on AlfaLearning quizzes.",
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The question text displayed on the AlfaLearning screen."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The answer text or option label to select or fill in automatically."
+        },
+        "choices": {
+          "type": "array",
+          "description": "Optional list of multiple-choice options captured from the screen (max 10)."
+        },
+        "matchMode": {
+          "type": "string",
+          "enum": ["smart", "exact"],
+          "description": "How the question text is matched on screen."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this entry is active for auto-answering during Play mode."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional AlfaLearning page URL where the question appeared."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who uploaded this entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was last updated."
+        }
+      },
+      "required": [
+        "question",
+        "answer",
+        "choices",
+        "matchMode",
+        "isActive",
+        "sourceUrl",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QaBundle": {
+      "title": "QaBundle",
+      "description": "A compact packed bundle of up to 500 question-and-answer pairs stored in Cloud Firestore to persist across publish/deploys while reducing write units 500x.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Display label or source file name for this bundle."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded native list of up to 500 Q&A map objects ({ q, a, m, act? })."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of Q&A entries contained in items (1..500)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this bundle is active for auto-answering during Play mode."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional AlfaLearning page URL where the upload originated."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who uploaded this bundle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the bundle was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the bundle was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "items",
+        "itemCount",
+        "isActive",
+        "sourceUrl",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Verified administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role assigned to the user."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the bootstrap admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin grant was created."
+        }
+      },
+      "required": ["uid", "role", "createdBy", "createdAt"]
+    },
+    "ConnectionCheck": {
+      "title": "ConnectionCheck",
+      "description": "Startup Firestore server connectivity probe document.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/qa_bank/{qaId}": {
+      "schema": { "$ref": "#/entities/QaEntry" },
+      "description": "Individual question-and-answer bank entries managed by verified admins; active entries are readable during Play mode."
+    },
+    "/qa_bundles/{bundleId}": {
+      "schema": { "$ref": "#/entities/QaBundle" },
+      "description": "Packed Q&A bundles (up to 500 pairs per document) for quota-efficient cloud persistence across publish and deploys."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator role directory controlled by the bootstrap admin."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionCheck" },
+      "description": "Read-only connection validation endpoint for startup probes."
+    }
+  }
+}
